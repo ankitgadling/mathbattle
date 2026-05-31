@@ -1,0 +1,22 @@
+groups:
+  - name: backend
+    rules:
+      - alert: BackendDown
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "FastAPI backend is down"
+          description: "Backend has not responded for 1 minute"
+
+  - name: database_alerts
+    rules:
+      - alert: DatabaseDown
+        expr: database_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection lost!"
+          description: "The FastAPI backend reports that its connection to the database is down."

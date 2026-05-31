@@ -1,0 +1,24 @@
+{
+    log {
+        output stdout
+        format json
+    }
+}
+
+play.mathbattle {
+    tls internal
+
+    handle_path /api/* {
+        reverse_proxy backend:8000 {
+            health_uri /ready
+            health_interval 5s
+            health_timeout 2s
+            fail_duration 30s
+            max_fails 2
+        }
+    }
+
+    handle {
+        reverse_proxy frontend:5173
+    }
+}

@@ -1,0 +1,89 @@
+
+services:
+
+  # -------------------
+  # PROMETHEUS
+  # -------------------
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    extra_hosts:
+      - "play.mathbattle:host-gateway"
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+
+  # -------------------
+  # GRAFANA
+  # -------------------
+  grafana:
+    image: grafana/grafana
+    env_file:
+      - .env
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    restart: unless-stopped
+
+  # -------------------
+  # LOKI
+  # -------------------
+  loki:
+    image: grafana/loki:2.9.0
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./loki/local-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+    restart: unless-stopped
+
+
+  # -------------------------
+  # ALERTMANAGER INIT (template → generated config)
+  # -------------------------
+  alertmanager-init:
+    image: alpine:3.20
+    env_file:
+      - ./.env
+    volumes:
+      - alertmanager_config:/alertmanager
+      - ./alertmanager:/source
+    command: >
+      sh -c "apk add --no-cache gettext &&
+      envsubst < /source/alertmanager.yml.tmpl > /alertmanager/alertmanager.yml"
+
+  # -------------------------
+  # ALERTMANAGER
+  # -------------------------
+  alertmanager:
+    image: prom/alertmanager
+
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+
+    volumes:
+      - alertmanager_config:/etc/alertmanager
+
+    ports:
+      - "9093:9093"
+
+    depends_on:
+      - alertmanager-init
+
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  alertmanager_config:
